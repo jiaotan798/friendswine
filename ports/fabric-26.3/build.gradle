@@ -1,0 +1,51 @@
+plugins { id 'net.fabricmc.fabric-loom' version '1.19.4' }
+version = mod_version
+group = 'com.friendswine'
+base { archivesName = 'friendswine' }
+repositories {
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
+dependencies {
+    minecraft ('com.mojang:minecraft:' + minecraft_version)
+
+    implementation ('net.fabricmc:fabric-loader:' + loader_version)
+    implementation ('net.fabricmc.fabric-api:fabric-api:' + fabric_api_version)
+    compileOnly 'maven.modrinth:modmenu:21.0.2'
+    runtimeOnly 'maven.modrinth:modmenu:21.0.2'
+}
+java { toolchain.languageVersion = JavaLanguageVersion.of(25) }
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+compileJava.source file('../../mod/src/main/java/com/friendswine/JellyAnimation.java')
+// 六端共用拴绳的坐标补偿，避免不同移植端使用不同动画矩阵。
+compileJava.source file('../../mod/src/main/java/com/friendswine/client/LeashAnimation.java')
+compileJava.source file('../../mod/src/main/java/com/friendswine/GuestAnimation.java')
+compileJava.source file('../../mod/src/main/java/com/friendswine/GuestVariant.java')
+sourceSets.main.resources.srcDir('../../mod/src/main/resources')
+processResources {
+    // 配方、配方进度和 Mixin 配置使用此 Fabric 端口的版本。
+    exclude { details ->
+        def p = details.file.toPath().toAbsolutePath().normalize().toString().replace('\\', '/')
+        p.contains('/mod/src/main/resources/data/friendswine/recipe/') ||
+            p.contains('/mod/src/main/resources/data/friendswine/advancement/recipes/') ||
+            p.endsWith('/mod/src/main/resources/friendswine.mixins.json')
+    }
+    inputs.property 'version', mod_version
+    inputs.property 'loader_min_version', loader_min_version
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    exclude 'data/friendswine/structure/**'
+    // 仅替换版本占位符，保留 JSON 中的转义序列，避免描述里的换行使元数据失效。
+    filesMatching('fabric.mod.json') {
+        filter { line -> line.replace('${version}', mod_version).replace('${loader_min_version}', loader_min_version) }
+    }
+}
+jar { archiveFileName = 'friendswine-' + mod_version + '-Fabric-' + minecraft_version + '.jar' }
+loom { runs { client { programArgs '--username', 'FriendsWineQA' }; server { programArgs '--nogui' } } }
+
+fabricApi { configureTests { createSourceSet = true; modId = "friendswine-tests"; enableClientGameTests = false; eula = true } }
+
+compileJava.source file('../../mod/src/main/java/com/friendswine/DeathFlashScope.java')
+
+compileJava.source file('../../mod/src/main/java/com/friendswine/DeathFlashTimer.java')
